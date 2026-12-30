@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>潮汐 · 电商经营分析</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #081523;
+      color: #edf5ff;
+      font:
+        15px system-ui,
+        "PingFang SC",
+        sans-serif;
+    }
+    main {
+      max-width: 1610px;
+      margin: auto;
+      padding: 0 4vw 36px;
+    }
+    header,
+    nav,
+    .row,
+    .metrics {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    header {
+      height: 78px;
+      border-bottom: 1px solid #26384b;
+    }
+    strong {
+      font-size: 20px;
+      letter-spacing: 2px;
+    }
+    em {
+      color: #53e4c6;
+      font-style: normal;
+    }
+    nav {
+      margin-left: auto;
+      gap: 8px;
+    }
+    button,
+    select {
+      color: #acbfd3;
+      font: inherit;
+      background: transparent;
+      border: 0;
+      padding: 10px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    button:hover,
+    button.on {
+      background: #183c49;
+      color: #6cf4d6;
+    }
+    select,
+    .reload {
+      background: #11263a;
+      border: 1px solid #2a4055;
+      color: white;
+    }
+    h1 {
+      font-size: 30px;
+      margin: 24px 0 6px;
+      letter-spacing: 1px;
+    }
+    small,
+    p {
+      color: #97aec4;
+      font-size: 13px;
+    }
+    .row > div {
+      margin-right: auto;
+    }
+    .metrics {
+      margin: 22px 0 16px;
+      gap: 0;
+      border: 1px solid #243a51;
+      border-radius: 14px;
+      background: linear-gradient(110deg, #133547, #102337 70%);
+      padding: 20px 0;
+    }
+    .metric {
+      flex: 1;
+      padding: 0 2vw;
+      border-right: 1px solid #2b4658;
+    }
+    .metric:last-child {
+      border: 0;
+    }
+    b {
+      display: block;
+      font: 600 clamp(22px, 2.15vw, 35px) system-ui;
+      font-variant-numeric: tabular-nums;
+      margin-top: 6px;
+    }
+    .metric:first-child b {
+      color: #65f2d4;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+    article {
+      border-radius: 13px;
+      background: #102236;
+      border: 1px solid #20374c;
+      padding: 18px 20px;
+      min-width: 0;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 550;
+      margin: 0 0 8px;
+    }
+    aside {
+      height: clamp(224px, 25vh, 340px);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 9px;
+      border-bottom: 1px solid #233a50;
+    }
+    th {
+      color: #89abc8;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    tr:hover {
+      background: #193049;
+    }
+    footer {
+      margin-top: 18px;
+      color: #93acbe;
+      font-size: 13px;
+    }
+    @media (max-width: 900px) {
+      header,
+      nav,
+      .metrics,
+      .row {
+        flex-wrap: wrap;
+        height: auto;
+        gap: 5px;
+      }
+      header {
+        padding: 18px 0;
+      }
+      nav {
+        margin: 0;
+      }
+      button,
+      select {
+        padding: 8px;
+      }
+      section {
+        grid-template-columns: 1fr;
+      }
+      .metric {
+        min-width: 32%;
+        padding: 8px;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        min-width: 680px;
+      }
+    }
+  </style>
+  <script src="/vue.js"></script>
+  <script src="/echarts.js"></script>
+  <main id="app">
+    <header>
+      <strong><em>◢◢</em> 潮汐　<small>电商经营分析</small></strong>
+      <nav>
+        <button v-for="(t,i) in tabs" :class="{on:tab===i}" @click="tab=i">
+          {{t}}
+        </button>
+      </nav>
+    </header>
+    <p v-if="err">{{err}}</p>
+    <template v-if="db">
+      <div class="row">
+        <div>
+          <h1>{{tabs[tab]}}</h1>
+          <small
+            ><em>●</em>　离线报表　 /　{{db.daily[0].dt}} 至
+            {{db.daily.at(-1).dt}}　 /　模拟交易</small
+          >
+        </div>
+        <select v-model="day" v-if="![2,4].includes(tab)">
+          <option value="">全部日期</option>
+          <option v-for="d in db.daily">{{d.dt}}</option></select
+        ><button class="reload" @click="load">↻　刷新</button>
+      </div>
+      <div class="metrics">
+        <div class="metric" v-for="[name,value] in stats">
+          <small>{{name}}</small><b>{{value}}</b>
+        </div>
+      </div>
+      <section>
+        <article v-for="(title,i) in titles[tab]">
+          <h2>{{title}}</h2>
+          <aside :id="'c'+i"></aside>
+        </article>
+      </section>
+      <article class="scroll" v-if="tab===2">
+        <table>
+          <thead>
+            <tr>
+              <th
+                v-for="x in ['品类','曝光次数','点击人数','支付人数','点击率','转化率','复购率','成交额（元）']"
+              >
+                {{x}}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in cats">
+              <td>{{r.category_name}}</td>
+              <td>{{fmt(r.impressions)}}</td>
+              <td>{{fmt(r.clickers)}}</td>
+              <td>{{fmt(r.buyers)}}</td>
+              <td v-for="k in ['ctr','cvr','repurchase']">{{pct(r[k])}}</td>
+              <td>{{fmt(r.gmv)}}</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+      <footer>{{notes[tab]}}</footer>
+    </template>
+    <p v-else-if="!err">正在读取 MySQL 报表…</p>
+  </main>
+  <script>
+    const { ref, computed, watch, nextTick } = Vue;
+    Vue.createApp({
+      setup() {
+        const db = ref(null),
+          tab = ref(0),
+          day = ref(""),
+          err = ref("");
+        const tabs = [
+          "经营总览",
+          "用户行为",
+          "商品品类",
+          "交易分析",
+          "数据质量",
+        ];
+        const titles = [
+          [
+            "活跃与新增用户 · 人",
+            "行为漏斗 · 次",
+            "每日支付金额 · 元",
+            "省份成交额前六 · 元",
+          ],
+          [
+            "活跃与新增用户 · 人",
+            "新增用户留存率 · %",
+            "分时行为量 · 次",
+            "访问设备 · 用户日",
+          ],
+          ["品类点击率与转化率 · %", "品类复购率 · %"],
+          [
+            "每日支付金额 · 元",
+            "每日支付订单 · 笔",
+            "热销商品前八 · 元",
+            "省份成交额前六 · 元",
+          ],
+          ["拒绝原因 · 条", "日志构成 · 条"],
+        ];
+        const notes = [
+          "活跃包含曝光。行为漏斗按事件计数，成交额按已支付订单统计。",
+          "留存按首次活跃日期归组，观察期不足时留空。设备按每日去重用户数累加。",
+          "品类指标使用完整样本期。复购指同一用户在同品类支付至少两笔不同订单。",
+          "金额为模拟人民币，商品和地区按累计支付金额排序。",
+          "每条异常只记录一个原因。有效行数与异常行数相加应等于原始行数。",
+        ];
+        const fmt = (n) =>
+            Number(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 }),
+          pct = (n) => (n == null ? "—" : (100 * n).toFixed(2) + "%");
+        // 品类与质量固定按完整批次展示，其余图表按自然日筛选。
+        const subset = (k) =>
+            db.value[k].filter((r) => !day.value || r.dt === day.value),
+          sum = (a, k) => a.reduce((s, r) => s + Number(r[k]), 0);
+        const cats = computed(() =>
+          [...db.value.category].sort((a, b) => b.gmv - a.gmv),
+        );
+        const stats = computed(() => {
+          if (tab.value === 4) {
+            let q = db.value.quality,
+              n = sum(q, "records"),
+              v = q.find((x) => x.reason === "valid").records;
+            return [
+              ["采集记录", fmt(n)],
+              ["有效记录", fmt(v)],
+              ["异常记录", fmt(n - v)],
+              ["通过率", pct(v / n)],
+              ["异常原因", q.length - 1],
+            ];
+          }
+          if (tab.value === 2) {
+            let a = cats.value;
+            return [
+              ["商品品类", a.length],
+              ["曝光次数", fmt(sum(a, "impressions"))],
+              ["点击次数", fmt(sum(a, "clicks"))],
+              ["整体点击率", pct(sum(a, "clicks") / sum(a, "impressions"))],
+              ["成交额最高", a[0].category_name],
+            ];
+          }
+          let a = subset("daily"),
+            n = sum(a, "orders"),
+            g = sum(a, "gmv");
+          return [
+            [
+              day.value ? "日活用户" : "日均活跃用户",
+              fmt(Math.round(sum(a, "dau") / a.length)),
+            ],
+            ["新增用户", fmt(sum(a, "fresh"))],
+            ["成交额（万元）", fmt(g / 10000)],
+            ["支付订单", fmt(n)],
+            ["平均订单金额（元）", n ? fmt(g / n) : "—"],
+          ];
+        });
+        async function load() {
+          try {
+            err.value = "";
+            if (window.snapshot) {
+              db.value = window.snapshot;
+              return;
+            }
+            let r = await fetch("/api/report");
+            if (!r.ok) throw Error();
+            db.value = await r.json();
+          } catch {
+            err.value = "报表读取失败，请检查本地 MySQL 服务。";
+          }
+        }
+        const palette = [
+            "#57e0c3",
+            "#729fff",
+            "#f5b76e",
+            "#a590fc",
+            "#62cff6",
+            "#f48d91",
+          ],
+          charts = [];
+        // 重新构图前销毁上一个页面的实例，防止重复绑定。
+        function draw() {
+          charts.splice(0).forEach((c) => c.dispose());
+          const daily = subset("daily"),
+            ret = subset("retention"),
+            cat = cats.value,
+            quality = db.value.quality.filter((x) => x.reason !== "valid");
+          const axis = {
+            axisLabel: { color: "#97b2cc" },
+            axisLine: { show: false },
+            axisTick: { show: false },
+            splitLine: { lineStyle: { color: "#223b50" } },
+          };
+          function show(i, names, series, type = "line") {
+            let el = document.getElementById("c" + i);
+            if (!el) return;
+            let c = echarts.init(el);
+            charts.push(c);
+            let pie = type === "pie",
+              h = type === "rank",
+              multi = series.length > 1;
+            let dim = {
+                ...axis,
+                type: "category",
+                data: names,
+                splitLine: { show: false },
+                axisLabel: {
+                  color: "#b6cde2",
+                  interval: names.length === 15 ? 0 : "auto",
+                  rotate: names.length === 15 ? 35 : 0,
+                },
+              },
+              val = { ...axis, type: "value" };
+            let opt = {
+              animation: false,
+              color: palette,
+              tooltip: { trigger: pie ? "item" : "axis" },
+              legend: {
+                show: multi || pie,
+                textStyle: { color: "#c2d7e8" },
+                right: 5,
+                top: 1,
+              },
+              grid: {
+                top: multi ? 42 : 18,
+                left: 8,
+                right: h ? 42 : 18,
+                bottom: 3,
+                containLabel: true,
+              },
+              series: series.map(([name, data], j) => ({
+                name,
+                type: h || names.length === 1 ? "bar" : type,
+                data: pie
+                  ? data.map((value, k) => ({ value, name: names[k] }))
+                  : data,
+                smooth: 0.28,
+                symbolSize: 5,
+                barMaxWidth: 22,
+                itemStyle: { borderRadius: 4 },
+                areaStyle: type === "line" ? { opacity: 0.1 } : undefined,
+                radius: ["42%", "66%"],
+                center: ["50%", "56%"],
+                label: { show: pie, color: "#c3d9ec", formatter: "{b}  {d}%" },
+              })),
+            };
+            if (!pie)
+              Object.assign(opt, {
+                xAxis: h ? val : dim,
+                yAxis: h ? dim : val,
+              });
+            c.setOption(opt);
+          }
+          function dailyGraph(i, a, ...keys) {
+            show(
+              i,
+              a.map((r) => r.dt.slice(5)),
+              keys.map(([label, key]) => [
+                label,
+                a.map((r) =>
+                  r[key] == null
+                    ? null
+                    : ["d1", "d7"].includes(key)
+                      ? +(r[key] * 100).toFixed(2)
+                      : +r[key],
+                ),
+              ]),
+            );
+          }
+          function grouped(i, t, key, v, count, type) {
+            let g = {};
+            for (let r of subset(t))
+              g[r[key]] = (g[r[key]] || 0) + Number(r[v]);
+            let a = Object.entries(g);
+            if (type === "rank") a.sort((a, b) => b[1] - a[1]).splice(count);
+            if (type === "rank") a.reverse();
+            show(
+              i,
+              a.map((r) => r[0]),
+              [["合计", a.map((r) => +r[1].toFixed(2))]],
+              type,
+            );
+          }
+          let t = tab.value;
+          if (t < 2) dailyGraph(0, daily, ["活跃", "dau"], ["新增", "fresh"]);
+          if (t === 0 || t === 3) {
+            dailyGraph(t === 0 ? 2 : 0, daily, ["成交额", "gmv"]);
+            grouped(3, "province", "province", "gmv", 6, "rank");
+          }
+          if (t === 0) {
+            let f = subset("funnel");
+            show(
+              1,
+              ["支付", "下单", "加购", "点击", "曝光"],
+              [
+                [
+                  "次数",
+                  ["payment", "order", "cart", "click", "impression"].map((k) =>
+                    sum(
+                      f.filter((r) => r.behavior_type === k),
+                      "events",
+                    ),
+                  ),
+                ],
+              ],
+              "rank",
+            );
+          }
+          if (t === 1) {
+            dailyGraph(1, ret, ["次日", "d1"], ["第 7 日", "d7"]);
+            grouped(2, "hour", "hr", "events", 24, "bar");
+            grouped(3, "device", "device_type", "users", 3, "pie");
+          }
+          if (t === 2) {
+            let labels = cat.map((r) => r.category_name),
+              rates = (k) =>
+                cat.map((r) =>
+                  r[k] == null ? null : +(r[k] * 100).toFixed(2),
+                );
+            show(
+              0,
+              labels,
+              [
+                ["点击率", rates("ctr")],
+                ["转化率", rates("cvr")],
+              ],
+              "bar",
+            );
+            show(1, labels, [["复购率", rates("repurchase")]], "bar");
+          }
+          if (t === 3) {
+            dailyGraph(1, daily, ["订单", "orders"]);
+            grouped(2, "product", "product_name", "gmv", 8, "rank");
+          }
+          if (t === 4) {
+            show(
+              0,
+              quality.map(
+                (r) =>
+                  ({
+                    duplicate: "重复事件",
+                    missing_user: "缺少用户",
+                    bad_time: "时间错误",
+                    bad_price: "价格异常",
+                  })[r.reason] || r.reason,
+              ),
+              [["条数", quality.map((r) => r.records)]],
+              "bar",
+            );
+            show(
+              1,
+              ["有效", "异常"],
+              [
+                [
+                  "条数",
+                  [
+                    db.value.quality.find((r) => r.reason === "valid").records,
+                    sum(quality, "records"),
+                  ],
+                ],
+              ],
+              "pie",
+            );
+          }
+        }
+        watch([db, day, tab], async () => {
+          await nextTick();
+          draw();
+        });
+        window.addEventListener("resize", () =>
+          charts.forEach((c) => c.resize()),
+        );
+        load();
+        return {
+          tabs,
+          tab,
+          titles,
+          db,
+          stats,
+          cats,
+          notes,
+          day,
+          load,
+          err,
+          fmt,
+          pct,
+        };
+      },
+    }).mount("#app");
+  </script>
+</html>

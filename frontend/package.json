@@ -1,0 +1,9 @@
+{
+  "name": "ecommerce-offline-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "echarts": "5.6.0",
+    "vue": "3.5.48"
+  }
+}
